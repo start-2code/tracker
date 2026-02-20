@@ -1,0 +1,106 @@
+The Tax Return Tracker application has been built with the following features:
+
+    Client Management:
+
+        Add/Edit/Delete: Full CRUD operations for clients.
+
+        Bulk Import: Upload CSV files to add multiple clients at once.
+
+        Fields: Client Code, Name, Email, Office, NI Number, Assignee, Deadline.
+
+    Tracking & Workflow:
+
+        Status Checkboxes: Track progress (Records In, In Progress, Ready for Review, Reviewed, Signed, Submitted).
+
+        Assignee: Assign a specific employee to each client.
+
+        Deadline Management: Set deadlines and automatically calculate "Days Remaining".
+
+    Calculated Fields:
+
+        Days Remaining: Automatically calculated as Deadline - Today + 1.
+
+        Visual Indicators: Color-coded status (Green for on track, Amber for urgent, Red for overdue).
+
+    Comprehensive Filtering:
+
+        Search: Filter by Client Code, Name, Email, or NI Number.
+
+        Dropdowns: Filter by Office and Assignee.
+
+        Sorting: Default sorting by deadline to prioritize urgent work.
+
+    Authentication & Logging:
+
+        Login Page: Simple assignee name login.
+
+        Access Logs: Records who logged in and when (stored in the database).
+
+    Technical Stack:
+
+        Frontend: React, Tailwind CSS, Lucide Icons.
+
+        Backend: Express.js server.
+
+        Database: SQLite (better-sqlite3) for robust local data storage.
+
+How to Run
+
+The application is already running. You can access it via the preview window.
+
+    Login: Enter your name (e.g., "John Smith") to access the dashboard.
+
+    Add Clients: Use the "Add Client" button or "Import CSV".
+
+    Track: Update checkboxes and view days remaining in real-time.
+
+CSV Format for Import
+
+If uploading a CSV, use the following headers:
+Client Code, Name, Email, Office, NI Number, Assignee, Deadline (YYYY-MM-DD).
+
+
+
+I am a backoffice worker in an accounting practice and I want to create a Tax returns tracker for the practice clients. The client informations
+
+Client code
+Name
+Email address
+Office ( the pratice has several offices )
+NI number
+
+should be able to be added/deleted/updated manually or uploaded via a csv file.
+
+in addition the following fields relating to each client will be able to be updated by employees of the practice
+
+Assignee ( unique for each client - will be an employee of the practice )
+Records in - checkbox
+In progress - checkbox
+Ready for review - checkbox
+Reviewed - checkbox
+Signed - checkbox
+Submitted - checkbox
+Deadline - date
+
+also against each client there wil be the following calculated field
+
+Days remaining (could be + or -) = Deadline date minus Today’s date + 1
+
+There must be comprehenesive filters to filter by
+
+Client code
+Name
+Email address
+Office ( the pratice has several offices )
+NI number
+Assignee ( unique for each client - will be an employee of the practice )
+Records in - checkbox
+In progress - checkbox
+Ready for review - checkbox
+Reviewed - checkbox
+Signed - checkbox
+Submitted - checkbox
+Deadline - date
+Days remaining
+
+The system wil have a simple login page with the Assignee name to access the tracker and a log kept of who logged in and when
