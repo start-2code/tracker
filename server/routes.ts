@@ -1,16 +1,151 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { insertClientSchema, updateClientSchema } from "@shared/schema";
+import { z } from "zod";
+import multer from "multer";
+import { parse } from "csv-parse/sync";
+
+const upload = multer({ storage: multer.memoryStorage() });
+
+const loginSchema = z.object({
+  assigneeName: z.string().min(1, "Assignee name is required").trim(),
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.post("/api/auth/login", async (req, res) => {
+    const result = loginSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: result.error.issues[0].message });
+    }
+    try {
+      const log = await storage.createAccessLog(result.data.assigneeName);
+      res.json({ success: true, log });
+    } catch (err) {
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  app.get("/api/clients", async (_req, res) => {
+    try {
+      const clients = await storage.getClients();
+      res.json(clients);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch clients" });
+    }
+  });
+
+  app.post("/api/clients", async (req, res) => {
+    const result = insertClientSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: result.error.issues[0].message });
+    }
+    try {
+      const client = await storage.createClient(result.data);
+      res.status(201).json(client);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to create client" });
+    }
+  });
+
+  app.patch("/api/clients/:id", async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+    const result = updateClientSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: result.error.issues[0].message });
+    }
+    try {
+      const client = await storage.updateClient(id, result.data);
+      if (!client) return res.status(404).json({ message: "Client not found" });
+      res.json(client);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to update client" });
+    }
+  });
+
+  app.delete("/api/clients/:id", async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+    try {
+      const deleted = await storage.deleteClient(id);
+      if (!deleted) return res.status(404).json({ message: "Client not found" });
+      res.json({ success: true });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to delete client" });
+    }
+  });
+
+  app.post("/api/clients/import", upload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+      const content = req.file.buffer.toString("utf-8");
+
+      const records = parse(content, {
+        columns: true,
+        skip_empty_lines: true,
+        trim: true,
+        relax_column_count: true,
+      }) as Record<string, string>[];
+
+      if (records.length === 0) {
+        return res.status(400).json({ message: "CSV has no data rows" });
+      }
+
+      const clientsData = records.map((row) => {
+        const normalize = (keys: string[]) => {
+          for (const k of keys) {
+            const found = Object.keys(row).find((rk) => rk.toLowerCase().replace(/\s+/g, "") === k.toLowerCase().replace(/\s+/g, ""));
+            if (found && row[found]) return row[found].trim();
+          }
+          return "";
+        };
+
+        return {
+          clientCode: normalize(["clientcode", "client code"]),
+          name: normalize(["name"]),
+          email: normalize(["email"]),
+          office: normalize(["office"]),
+          niNumber: normalize(["ninumber", "ni number"]),
+          assignee: normalize(["assignee"]),
+          deadline: normalize(["deadline"]),
+          recordsIn: false,
+          inProgress: false,
+          readyForReview: false,
+          reviewed: false,
+          signed: false,
+          submitted: false,
+        };
+      });
+
+      const validClients = clientsData.filter((c) => {
+        const result = insertClientSchema.safeParse(c);
+        return result.success;
+      });
+
+      if (validClients.length === 0) {
+        return res.status(400).json({ message: "No valid client records found in CSV" });
+      }
+
+      const count = await storage.createClients(validClients);
+      res.json({ count });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to import CSV" });
+    }
+  });
+
+  app.get("/api/access-logs", async (_req, res) => {
+    try {
+      const logs = await storage.getAccessLogs();
+      res.json(logs);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch access logs" });
+    }
+  });
 
   return httpServer;
 }

@@ -1,38 +1,57 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { clients, accessLogs, type Client, type InsertClient, type AccessLog } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import { db } from "./db";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getClients(): Promise<Client[]>;
+  getClient(id: number): Promise<Client | undefined>;
+  createClient(client: InsertClient): Promise<Client>;
+  updateClient(id: number, data: Partial<InsertClient>): Promise<Client | undefined>;
+  deleteClient(id: number): Promise<boolean>;
+  createClients(clientsData: InsertClient[]): Promise<number>;
+  createAccessLog(assigneeName: string): Promise<AccessLog>;
+  getAccessLogs(): Promise<AccessLog[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getClients(): Promise<Client[]> {
+    return db.select().from(clients);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getClient(id: number): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.id, id));
+    return client;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createClient(client: InsertClient): Promise<Client> {
+    const [created] = await db.insert(clients).values(client).returning();
+    return created;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateClient(id: number, data: Partial<InsertClient>): Promise<Client | undefined> {
+    const [updated] = await db.update(clients).set(data).where(eq(clients.id, id)).returning();
+    return updated;
+  }
+
+  async deleteClient(id: number): Promise<boolean> {
+    const result = await db.delete(clients).where(eq(clients.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async createClients(clientsData: InsertClient[]): Promise<number> {
+    if (clientsData.length === 0) return 0;
+    const result = await db.insert(clients).values(clientsData).returning();
+    return result.length;
+  }
+
+  async createAccessLog(assigneeName: string): Promise<AccessLog> {
+    const [log] = await db.insert(accessLogs).values({ assigneeName }).returning();
+    return log;
+  }
+
+  async getAccessLogs(): Promise<AccessLog[]> {
+    return db.select().from(accessLogs);
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
