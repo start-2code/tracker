@@ -4,6 +4,7 @@
 A web application for an accounting practice to track tax returns for clients. Employees log in with their name and manage client records, track workflow progress through checkboxes, and monitor deadlines.
 
 ## Recent Changes
+- 2026-02-22: Added batch delete with row selection, column visibility picker with localStorage persistence
 - 2026-02-22: Added inline editing for Office/Assignee, pagination controls, dynamic offices, updated CSV import format
 - 2026-02-20: Initial MVP built with full CRUD, CSV import, comprehensive filtering, access logging
 
