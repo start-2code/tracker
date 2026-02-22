@@ -552,17 +552,23 @@ export default function Dashboard() {
                           />
                         </TableCell>
                       )}
-                      {visibleCheckboxFields.map((f) => (
-                        <TableCell key={f.key} className="text-center">
-                          <Checkbox
-                            checked={client[f.key] as boolean}
-                            onCheckedChange={(checked) =>
-                              toggleMutation.mutate({ id: client.id, field: f.key, value: !!checked })
-                            }
-                            data-testid={`checkbox-${f.key}-${client.id}`}
-                          />
-                        </TableCell>
-                      ))}
+                      {visibleCheckboxFields.map((f) => {
+                        const allOthersChecked = f.key === "submitted"
+                          ? client.recordsIn && client.inProgress && client.readyForReview && client.reviewed && client.signed
+                          : true;
+                        return (
+                          <TableCell key={f.key} className="text-center">
+                            <Checkbox
+                              checked={client[f.key] as boolean}
+                              disabled={f.key === "submitted" && !allOthersChecked}
+                              onCheckedChange={(checked) =>
+                                toggleMutation.mutate({ id: client.id, field: f.key, value: !!checked })
+                              }
+                              data-testid={`checkbox-${f.key}-${client.id}`}
+                            />
+                          </TableCell>
+                        );
+                      })}
                       {isColVisible("deadline") && (
                         <TableCell className="text-sm whitespace-nowrap">{client.deadline}</TableCell>
                       )}
