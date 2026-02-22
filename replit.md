@@ -4,6 +4,7 @@
 A web application for an accounting practice to track tax returns for clients. Employees log in with their name and manage client records, track workflow progress through checkboxes, and monitor deadlines.
 
 ## Recent Changes
+- 2026-02-22: Added inline editing for Office/Assignee, pagination controls, dynamic offices, updated CSV import format
 - 2026-02-20: Initial MVP built with full CRUD, CSV import, comprehensive filtering, access logging
 
 ## Project Architecture
@@ -19,10 +20,11 @@ A web application for an accounting practice to track tax returns for clients. E
 - `server/storage.ts` - Database storage layer
 - `server/seed.ts` - Seed data (5 sample clients)
 - `client/src/pages/login.tsx` - Login page
-- `client/src/pages/dashboard.tsx` - Main dashboard with client table
-- `client/src/components/client-form-dialog.tsx` - Add/edit client form
+- `client/src/pages/dashboard.tsx` - Main dashboard with client table, inline editing, pagination
+- `client/src/components/inline-edit-cell.tsx` - Reusable inline edit component with dropdown
+- `client/src/components/client-form-dialog.tsx` - Add/edit client form (dynamic offices)
 - `client/src/components/csv-import-dialog.tsx` - CSV import dialog
-- `client/src/components/filter-panel.tsx` - Comprehensive filter panel
+- `client/src/components/filter-panel.tsx` - Comprehensive filter panel (dynamic offices/assignees)
 - `client/src/components/delete-confirm-dialog.tsx` - Delete confirmation
 - `client/src/lib/auth.tsx` - Auth context (session-based, name only)
 
@@ -36,7 +38,9 @@ A web application for an accounting practice to track tax returns for clients. E
 - GET /api/access-logs - Get login history
 
 ## CSV Format
-Headers: Client Code, Name, Email, Office, NI Number, Assignee, Deadline (YYYY-MM-DD)
+Headers: Code, Client, Email, Office, NI Number, Assignee, Dealine (note typo in header)
+Dates: DD/MM/YYYY format, converted to YYYY-MM-DD internally
+Placeholders: #N/A and 0 values treated as empty strings
 
 ## Offices
-London, Manchester, Birmingham, Edinburgh, Bristol
+Dynamic - extracted from existing client data (no hardcoded list)
