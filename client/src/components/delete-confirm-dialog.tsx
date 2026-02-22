@@ -5,17 +5,24 @@ interface DeleteConfirmDialogProps {
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   clientName?: string;
+  count?: number;
   isPending?: boolean;
 }
 
-export function DeleteConfirmDialog({ open, onOpenChange, onConfirm, clientName, isPending }: DeleteConfirmDialogProps) {
+export function DeleteConfirmDialog({ open, onOpenChange, onConfirm, clientName, count, isPending }: DeleteConfirmDialogProps) {
+  const isBatch = count !== undefined && count > 0;
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Client</AlertDialogTitle>
+          <AlertDialogTitle>{isBatch ? `Delete ${count} Client${count > 1 ? "s" : ""}` : "Delete Client"}</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to delete <span className="font-medium">{clientName}</span>? This action cannot be undone.
+            {isBatch ? (
+              <>Are you sure you want to delete <span className="font-medium">{count} selected client{count > 1 ? "s" : ""}</span>? This action cannot be undone.</>
+            ) : (
+              <>Are you sure you want to delete <span className="font-medium">{clientName}</span>? This action cannot be undone.</>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

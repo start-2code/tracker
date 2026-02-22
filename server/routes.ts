@@ -100,6 +100,20 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/clients/batch-delete", async (req, res) => {
+    const schema = z.object({ ids: z.array(z.number()).min(1, "At least one ID required") });
+    const result = schema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: result.error.issues[0].message });
+    }
+    try {
+      const count = await storage.deleteClients(result.data.ids);
+      res.json({ count });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to delete clients" });
+    }
+  });
+
   app.post("/api/clients/import", upload.single("file"), async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No file uploaded" });

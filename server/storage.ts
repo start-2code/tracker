@@ -1,5 +1,5 @@
 import { clients, accessLogs, type Client, type InsertClient, type AccessLog } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "./db";
 
 export interface IStorage {
@@ -8,6 +8,7 @@ export interface IStorage {
   createClient(client: InsertClient): Promise<Client>;
   updateClient(id: number, data: Partial<InsertClient>): Promise<Client | undefined>;
   deleteClient(id: number): Promise<boolean>;
+  deleteClients(ids: number[]): Promise<number>;
   createClients(clientsData: InsertClient[]): Promise<number>;
   createAccessLog(assigneeName: string): Promise<AccessLog>;
   getAccessLogs(): Promise<AccessLog[]>;
@@ -36,6 +37,12 @@ export class DatabaseStorage implements IStorage {
   async deleteClient(id: number): Promise<boolean> {
     const result = await db.delete(clients).where(eq(clients.id, id)).returning();
     return result.length > 0;
+  }
+
+  async deleteClients(ids: number[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(clients).where(inArray(clients.id, ids)).returning();
+    return result.length;
   }
 
   async createClients(clientsData: InsertClient[]): Promise<number> {

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
@@ -10,12 +10,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ClientFormDialog } from "@/components/client-form-dialog";
 import { CsvImportDialog } from "@/components/csv-import-dialog";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { FilterPanel, type Filters, EMPTY_FILTERS } from "@/components/filter-panel";
 import { InlineEditCell } from "@/components/inline-edit-cell";
-import { Plus, Upload, Pencil, Trash2, LogOut, FileText, ArrowUpDown, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Upload, Pencil, Trash2, LogOut, FileText, ArrowUpDown, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Columns3 } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -46,6 +47,55 @@ type SortDir = "asc" | "desc";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
+interface ColumnConfig {
+  key: string;
+  label: string;
+  defaultVisible: boolean;
+}
+
+const ALL_COLUMNS: ColumnConfig[] = [
+  { key: "clientCode", label: "Code", defaultVisible: true },
+  { key: "name", label: "Name", defaultVisible: true },
+  { key: "email", label: "Email", defaultVisible: true },
+  { key: "office", label: "Office", defaultVisible: true },
+  { key: "niNumber", label: "NI Number", defaultVisible: true },
+  { key: "assignee", label: "Assignee", defaultVisible: true },
+  { key: "recordsIn", label: "Records In", defaultVisible: true },
+  { key: "inProgress", label: "In Progress", defaultVisible: true },
+  { key: "readyForReview", label: "Review Ready", defaultVisible: true },
+  { key: "reviewed", label: "Reviewed", defaultVisible: true },
+  { key: "signed", label: "Signed", defaultVisible: true },
+  { key: "submitted", label: "Submitted", defaultVisible: true },
+  { key: "deadline", label: "Deadline", defaultVisible: true },
+  { key: "daysRemaining", label: "Days Left", defaultVisible: true },
+];
+
+const DEFAULT_VISIBLE = new Set(ALL_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key));
+
+function loadVisibleColumns(): Set<string> {
+  try {
+    const stored = localStorage.getItem("visibleColumns");
+    if (stored) {
+      const arr = JSON.parse(stored);
+      if (Array.isArray(arr)) return new Set(arr);
+    }
+  } catch {}
+  return new Set(DEFAULT_VISIBLE);
+}
+
+function saveVisibleColumns(cols: Set<string>) {
+  localStorage.setItem("visibleColumns", JSON.stringify(Array.from(cols)));
+}
+
+const checkboxFields = [
+  { key: "recordsIn", label: "Records In" },
+  { key: "inProgress", label: "In Progress" },
+  { key: "readyForReview", label: "Review Ready" },
+  { key: "reviewed", label: "Reviewed" },
+  { key: "signed", label: "Signed" },
+  { key: "submitted", label: "Submitted" },
+] as const;
+
 export default function Dashboard() {
   const { assignee, logout } = useAuth();
   const { toast } = useToast();
@@ -58,6 +108,24 @@ export default function Dashboard() {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [pageSize, setPageSize] = useState<number | "all">(25);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(loadVisibleColumns);
+
+  const isColVisible = useCallback((key: string) => visibleColumns.has(key), [visibleColumns]);
+
+  const toggleColumn = (key: string) => {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      saveVisibleColumns(next);
+      return next;
+    });
+  };
 
   const { data: clients = [], isLoading } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
@@ -91,6 +159,17 @@ export default function Dashboard() {
       toast({ title: "Client deleted" });
     },
     onError: () => toast({ title: "Failed to delete client", variant: "destructive" }),
+  });
+
+  const batchDeleteMutation = useMutation({
+    mutationFn: (ids: number[]) => apiRequest("POST", "/api/clients/batch-delete", { ids }),
+    onSuccess: (_data, ids) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      setBatchDeleteOpen(false);
+      setSelectedIds(new Set());
+      toast({ title: `Deleted ${ids.length} client${ids.length > 1 ? "s" : ""}` });
+    },
+    onError: () => toast({ title: "Failed to delete clients", variant: "destructive" }),
   });
 
   const toggleMutation = useMutation({
@@ -214,14 +293,40 @@ export default function Dashboard() {
       : <ChevronDown className="w-3 h-3 ml-1" />;
   };
 
-  const checkboxFields = [
-    { key: "recordsIn", label: "Records In" },
-    { key: "inProgress", label: "In Progress" },
-    { key: "readyForReview", label: "Review Ready" },
-    { key: "reviewed", label: "Reviewed" },
-    { key: "signed", label: "Signed" },
-    { key: "submitted", label: "Submitted" },
-  ] as const;
+  const toggleSelectRow = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const pageIds = paginatedClients.map((c) => c.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
+  const somePageSelected = pageIds.some((id) => selectedIds.has(id));
+
+  const toggleSelectAll = () => {
+    if (allPageSelected) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        pageIds.forEach((id) => next.delete(id));
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        pageIds.forEach((id) => next.add(id));
+        return next;
+      });
+    }
+  };
+
+  const visibleCheckboxFields = checkboxFields.filter((f) => isColVisible(f.key));
+  const visibleColCount = ALL_COLUMNS.filter((c) => isColVisible(c.key)).length + 2;
 
   return (
     <div className="min-h-screen bg-background">
@@ -237,6 +342,38 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            {selectedIds.size > 0 && (
+              <Button
+                variant="destructive"
+                onClick={() => setBatchDeleteOpen(true)}
+                data-testid="button-batch-delete"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete {selectedIds.size} selected
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" data-testid="button-columns">
+                  <Columns3 className="w-4 h-4 mr-2" />
+                  Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {ALL_COLUMNS.map((col) => (
+                  <DropdownMenuCheckboxItem
+                    key={col.key}
+                    checked={isColVisible(col.key)}
+                    onCheckedChange={() => toggleColumn(col.key)}
+                    data-testid={`toggle-col-${col.key}`}
+                  >
+                    {col.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button variant="outline" onClick={() => setCsvOpen(true)} data-testid="button-import-csv-open">
               <Upload className="w-4 h-4 mr-2" />
               Import CSV
@@ -257,6 +394,9 @@ export default function Dashboard() {
 
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="text-xs text-muted-foreground">
+            {selectedIds.size > 0 && (
+              <span className="font-medium text-foreground mr-2">{selectedIds.size} selected</span>
+            )}
             {pageSize === "all" ? (
               <>{filteredClients.length} of {clients.length} clients shown</>
             ) : (
@@ -287,21 +427,42 @@ export default function Dashboard() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("clientCode")}>
-                  <span className="flex items-center">Code<SortIcon col="clientCode" /></span>
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={allPageSelected}
+                    onCheckedChange={toggleSelectAll}
+                    aria-label="Select all on page"
+                    data-testid="checkbox-select-all"
+                    {...(somePageSelected && !allPageSelected ? { "data-state": "indeterminate" } : {})}
+                  />
                 </TableHead>
-                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("name")}>
-                  <span className="flex items-center">Name<SortIcon col="name" /></span>
-                </TableHead>
-                <TableHead className="whitespace-nowrap hidden md:table-cell">Email</TableHead>
-                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("office")}>
-                  <span className="flex items-center">Office<SortIcon col="office" /></span>
-                </TableHead>
-                <TableHead className="whitespace-nowrap hidden xl:table-cell">NI Number</TableHead>
-                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("assignee")}>
-                  <span className="flex items-center">Assignee<SortIcon col="assignee" /></span>
-                </TableHead>
-                {checkboxFields.map((f) => (
+                {isColVisible("clientCode") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("clientCode")}>
+                    <span className="flex items-center">Code<SortIcon col="clientCode" /></span>
+                  </TableHead>
+                )}
+                {isColVisible("name") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("name")}>
+                    <span className="flex items-center">Name<SortIcon col="name" /></span>
+                  </TableHead>
+                )}
+                {isColVisible("email") && (
+                  <TableHead className="whitespace-nowrap">Email</TableHead>
+                )}
+                {isColVisible("office") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("office")}>
+                    <span className="flex items-center">Office<SortIcon col="office" /></span>
+                  </TableHead>
+                )}
+                {isColVisible("niNumber") && (
+                  <TableHead className="whitespace-nowrap">NI Number</TableHead>
+                )}
+                {isColVisible("assignee") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("assignee")}>
+                    <span className="flex items-center">Assignee<SortIcon col="assignee" /></span>
+                  </TableHead>
+                )}
+                {visibleCheckboxFields.map((f) => (
                   <TableHead key={f.key} className="text-center whitespace-nowrap">
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -311,12 +472,16 @@ export default function Dashboard() {
                     </Tooltip>
                   </TableHead>
                 ))}
-                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("deadline")}>
-                  <span className="flex items-center">Deadline<SortIcon col="deadline" /></span>
-                </TableHead>
-                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("daysRemaining")}>
-                  <span className="flex items-center">Days Left<SortIcon col="daysRemaining" /></span>
-                </TableHead>
+                {isColVisible("deadline") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("deadline")}>
+                    <span className="flex items-center">Deadline<SortIcon col="deadline" /></span>
+                  </TableHead>
+                )}
+                {isColVisible("daysRemaining") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("daysRemaining")}>
+                    <span className="flex items-center">Days Left<SortIcon col="daysRemaining" /></span>
+                  </TableHead>
+                )}
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -324,14 +489,14 @@ export default function Dashboard() {
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 15 }).map((_, j) => (
+                    {Array.from({ length: visibleColCount }).map((_, j) => (
                       <TableCell key={j}><Skeleton className="h-4 w-full" /></TableCell>
                     ))}
                   </TableRow>
                 ))
               ) : paginatedClients.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={15} className="h-32 text-center">
+                  <TableCell colSpan={visibleColCount} className="h-32 text-center">
                     <div className="text-muted-foreground space-y-1">
                       <FileText className="w-8 h-8 mx-auto opacity-40" />
                       <p className="text-sm">No clients found</p>
@@ -342,31 +507,52 @@ export default function Dashboard() {
               ) : (
                 paginatedClients.map((client) => {
                   const days = getDaysRemaining(client.deadline);
+                  const isSelected = selectedIds.has(client.id);
                   return (
-                    <TableRow key={client.id} data-testid={`row-client-${client.id}`}>
-                      <TableCell className="font-mono text-sm whitespace-nowrap">{client.clientCode}</TableCell>
-                      <TableCell className="font-medium whitespace-nowrap">{client.name}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground hidden md:table-cell">{client.email}</TableCell>
+                    <TableRow key={client.id} data-testid={`row-client-${client.id}`} className={isSelected ? "bg-muted/50" : ""}>
                       <TableCell>
-                        <InlineEditCell
-                          value={client.office}
-                          options={offices}
-                          onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { office: val } })}
-                          placeholder="Set office"
-                          testId={`inline-office-${client.id}`}
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelectRow(client.id)}
+                          aria-label={`Select ${client.name}`}
+                          data-testid={`checkbox-select-${client.id}`}
                         />
                       </TableCell>
-                      <TableCell className="font-mono text-xs hidden xl:table-cell">{client.niNumber}</TableCell>
-                      <TableCell>
-                        <InlineEditCell
-                          value={client.assignee}
-                          options={assignees}
-                          onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { assignee: val } })}
-                          placeholder="Set assignee"
-                          testId={`inline-assignee-${client.id}`}
-                        />
-                      </TableCell>
-                      {checkboxFields.map((f) => (
+                      {isColVisible("clientCode") && (
+                        <TableCell className="font-mono text-sm whitespace-nowrap">{client.clientCode}</TableCell>
+                      )}
+                      {isColVisible("name") && (
+                        <TableCell className="font-medium whitespace-nowrap">{client.name}</TableCell>
+                      )}
+                      {isColVisible("email") && (
+                        <TableCell className="text-sm text-muted-foreground">{client.email}</TableCell>
+                      )}
+                      {isColVisible("office") && (
+                        <TableCell>
+                          <InlineEditCell
+                            value={client.office}
+                            options={offices}
+                            onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { office: val } })}
+                            placeholder="Set office"
+                            testId={`inline-office-${client.id}`}
+                          />
+                        </TableCell>
+                      )}
+                      {isColVisible("niNumber") && (
+                        <TableCell className="font-mono text-xs">{client.niNumber}</TableCell>
+                      )}
+                      {isColVisible("assignee") && (
+                        <TableCell>
+                          <InlineEditCell
+                            value={client.assignee}
+                            options={assignees}
+                            onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { assignee: val } })}
+                            placeholder="Set assignee"
+                            testId={`inline-assignee-${client.id}`}
+                          />
+                        </TableCell>
+                      )}
+                      {visibleCheckboxFields.map((f) => (
                         <TableCell key={f.key} className="text-center">
                           <Checkbox
                             checked={client[f.key] as boolean}
@@ -377,8 +563,12 @@ export default function Dashboard() {
                           />
                         </TableCell>
                       ))}
-                      <TableCell className="text-sm whitespace-nowrap">{client.deadline}</TableCell>
-                      <TableCell><DaysRemainingBadge days={days} /></TableCell>
+                      {isColVisible("deadline") && (
+                        <TableCell className="text-sm whitespace-nowrap">{client.deadline}</TableCell>
+                      )}
+                      {isColVisible("daysRemaining") && (
+                        <TableCell><DaysRemainingBadge days={days} /></TableCell>
+                      )}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
@@ -461,6 +651,14 @@ export default function Dashboard() {
         onConfirm={() => { if (deleteClient) deleteMutation.mutate(deleteClient.id); }}
         clientName={deleteClient?.name}
         isPending={deleteMutation.isPending}
+      />
+
+      <DeleteConfirmDialog
+        open={batchDeleteOpen}
+        onOpenChange={(o) => { if (!o) setBatchDeleteOpen(false); }}
+        onConfirm={() => batchDeleteMutation.mutate(Array.from(selectedIds))}
+        count={selectedIds.size}
+        isPending={batchDeleteMutation.isPending}
       />
 
       <CsvImportDialog
