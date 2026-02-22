@@ -175,7 +175,21 @@ export default function Dashboard() {
   const toggleMutation = useMutation({
     mutationFn: ({ id, field, value }: { id: number; field: string; value: boolean }) =>
       apiRequest("PATCH", `/api/clients/${id}`, { [field]: value }),
-    onSuccess: () => {
+    onMutate: async ({ id, field, value }) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/clients"] });
+      const previous = queryClient.getQueryData<Client[]>(["/api/clients"]);
+      queryClient.setQueryData<Client[]>(["/api/clients"], (old) =>
+        old?.map((c) => (c.id === id ? { ...c, [field]: value } : c))
+      );
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["/api/clients"], context.previous);
+      }
+      toast({ title: "Failed to update", variant: "destructive" });
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
     },
   });
