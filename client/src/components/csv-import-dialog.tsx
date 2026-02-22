@@ -44,7 +44,7 @@ export function CsvImportDialog({ open, onOpenChange, onImport, isPending }: Csv
         <DialogHeader>
           <DialogTitle>Import Clients from CSV</DialogTitle>
           <DialogDescription>
-            Upload a CSV with headers: Client Code, Name, Email, Office, NI Number, Assignee, Deadline (YYYY-MM-DD)
+            Upload a CSV with headers: Code, Client, Email, Office, NI Number, Assignee, Deadline. Dates can be DD/MM/YYYY or YYYY-MM-DD format.
           </DialogDescription>
         </DialogHeader>
 

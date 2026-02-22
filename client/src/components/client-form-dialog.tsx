@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,14 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Client } from "@shared/schema";
 import { useEffect } from "react";
 
-const OFFICES = ["London", "Manchester", "Birmingham", "Edinburgh", "Bristol"];
-
 const clientFormSchema = z.object({
   clientCode: z.string().min(1, "Client code is required"),
   name: z.string().min(1, "Name is required"),
-  email: z.string().email("Valid email required"),
+  email: z.string().email("Valid email required").or(z.literal("")),
   office: z.string().min(1, "Office is required"),
-  niNumber: z.string().min(1, "NI number is required"),
+  niNumber: z.string().default(""),
   assignee: z.string().default(""),
   deadline: z.string().min(1, "Deadline is required"),
 });
@@ -29,9 +27,10 @@ interface ClientFormDialogProps {
   onSubmit: (data: ClientFormValues) => void;
   client?: Client | null;
   isPending?: boolean;
+  offices?: string[];
 }
 
-export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPending }: ClientFormDialogProps) {
+export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPending, offices = [] }: ClientFormDialogProps) {
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
@@ -74,6 +73,9 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{client ? "Edit Client" : "Add Client"}</DialogTitle>
+          <DialogDescription>
+            {client ? "Update the client details below." : "Fill in the details for the new client."}
+          </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -127,18 +129,24 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Office</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    {offices.length > 0 ? (
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-office">
+                            <SelectValue placeholder="Select office" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {offices.map((o) => (
+                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
                       <FormControl>
-                        <SelectTrigger data-testid="select-office">
-                          <SelectValue placeholder="Select office" />
-                        </SelectTrigger>
+                        <Input data-testid="input-office" placeholder="Office name" {...field} />
                       </FormControl>
-                      <SelectContent>
-                        {OFFICES.map((o) => (
-                          <SelectItem key={o} value={o}>{o}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

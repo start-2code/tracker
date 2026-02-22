@@ -12,6 +12,26 @@ const loginSchema = z.object({
   assigneeName: z.string().min(1, "Assignee name is required").trim(),
 });
 
+function convertDate(dateStr: string): string {
+  if (!dateStr) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const parts = dateStr.split("/");
+  if (parts.length === 3) {
+    const [day, month, year] = parts;
+    if (day && month && year) {
+      return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+    }
+  }
+  return dateStr;
+}
+
+function cleanValue(val: string): string {
+  if (!val) return "";
+  const trimmed = val.trim();
+  if (trimmed === "#N/A" || trimmed === "0" || trimmed === "N/A") return "";
+  return trimmed;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -83,13 +103,17 @@ export async function registerRoutes(
   app.post("/api/clients/import", upload.single("file"), async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No file uploaded" });
-      const content = req.file.buffer.toString("utf-8");
+      let content = req.file.buffer.toString("utf-8");
+      if (content.charCodeAt(0) === 0xFEFF) {
+        content = content.slice(1);
+      }
 
       const records = parse(content, {
         columns: true,
         skip_empty_lines: true,
         trim: true,
         relax_column_count: true,
+        bom: true,
       }) as Record<string, string>[];
 
       if (records.length === 0) {
@@ -99,20 +123,24 @@ export async function registerRoutes(
       const clientsData = records.map((row) => {
         const normalize = (keys: string[]) => {
           for (const k of keys) {
-            const found = Object.keys(row).find((rk) => rk.toLowerCase().replace(/\s+/g, "") === k.toLowerCase().replace(/\s+/g, ""));
-            if (found && row[found]) return row[found].trim();
+            const found = Object.keys(row).find(
+              (rk) => rk.toLowerCase().replace(/[^a-z0-9]/g, "") === k.toLowerCase().replace(/[^a-z0-9]/g, "")
+            );
+            if (found && row[found] !== undefined) return row[found].trim();
           }
           return "";
         };
 
+        const rawDeadline = normalize(["deadline", "dealine"]);
+
         return {
-          clientCode: normalize(["clientcode", "client code"]),
-          name: normalize(["name"]),
-          email: normalize(["email"]),
-          office: normalize(["office"]),
-          niNumber: normalize(["ninumber", "ni number"]),
-          assignee: normalize(["assignee"]),
-          deadline: normalize(["deadline"]),
+          clientCode: cleanValue(normalize(["code", "clientcode", "client code"])),
+          name: cleanValue(normalize(["client", "name"])),
+          email: cleanValue(normalize(["email"])),
+          office: cleanValue(normalize(["office"])),
+          niNumber: cleanValue(normalize(["ninumber", "ni number"])),
+          assignee: cleanValue(normalize(["assignee"])),
+          deadline: convertDate(rawDeadline),
           recordsIn: false,
           inProgress: false,
           readyForReview: false,
@@ -122,10 +150,7 @@ export async function registerRoutes(
         };
       });
 
-      const validClients = clientsData.filter((c) => {
-        const result = insertClientSchema.safeParse(c);
-        return result.success;
-      });
+      const validClients = clientsData.filter((c) => c.clientCode && c.name && c.deadline);
 
       if (validClients.length === 0) {
         return res.status(400).json({ message: "No valid client records found in CSV" });

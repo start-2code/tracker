@@ -7,13 +7,15 @@ import type { Client } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClientFormDialog } from "@/components/client-form-dialog";
 import { CsvImportDialog } from "@/components/csv-import-dialog";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { FilterPanel, type Filters, EMPTY_FILTERS } from "@/components/filter-panel";
-import { Plus, Upload, Pencil, Trash2, LogOut, FileText, ArrowUpDown, ChevronUp, ChevronDown } from "lucide-react";
+import { InlineEditCell } from "@/components/inline-edit-cell";
+import { Plus, Upload, Pencil, Trash2, LogOut, FileText, ArrowUpDown, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -42,6 +44,8 @@ function DaysRemainingBadge({ days }: { days: number }) {
 type SortKey = "clientCode" | "name" | "office" | "assignee" | "deadline" | "daysRemaining";
 type SortDir = "asc" | "desc";
 
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+
 export default function Dashboard() {
   const { assignee, logout } = useAuth();
   const { toast } = useToast();
@@ -52,6 +56,8 @@ export default function Dashboard() {
   const [csvOpen, setCsvOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("deadline");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [pageSize, setPageSize] = useState<number | "all">(25);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const { data: clients = [], isLoading } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
@@ -95,6 +101,15 @@ export default function Dashboard() {
     },
   });
 
+  const inlineUpdateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Record<string, string> }) =>
+      apiRequest("PATCH", `/api/clients/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+    },
+    onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+  });
+
   const csvMutation = useMutation({
     mutationFn: async (file: File) => {
       const formData = new FormData();
@@ -118,6 +133,12 @@ export default function Dashboard() {
   const assignees = useMemo(() => {
     const set = new Set<string>();
     clients.forEach((c) => { if (c.assignee) set.add(c.assignee); });
+    return Array.from(set).sort();
+  }, [clients]);
+
+  const offices = useMemo(() => {
+    const set = new Set<string>();
+    clients.forEach((c) => { if (c.office) set.add(c.office); });
     return Array.from(set).sort();
   }, [clients]);
 
@@ -158,6 +179,24 @@ export default function Dashboard() {
 
     return result;
   }, [clients, filters, sortKey, sortDir]);
+
+  const totalPages = pageSize === "all" ? 1 : Math.ceil(filteredClients.length / pageSize);
+  const safePage = Math.min(currentPage, totalPages || 1);
+
+  const paginatedClients = useMemo(() => {
+    if (pageSize === "all") return filteredClients;
+    const start = (safePage - 1) * pageSize;
+    return filteredClients.slice(start, start + pageSize);
+  }, [filteredClients, pageSize, safePage]);
+
+  const handlePageSizeChange = (val: string) => {
+    if (val === "all") {
+      setPageSize("all");
+    } else {
+      setPageSize(parseInt(val));
+    }
+    setCurrentPage(1);
+  };
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -214,10 +253,34 @@ export default function Dashboard() {
       </header>
 
       <main className="max-w-[1600px] mx-auto p-4 space-y-4">
-        <FilterPanel filters={filters} onFiltersChange={setFilters} assignees={assignees} />
+        <FilterPanel filters={filters} onFiltersChange={setFilters} assignees={assignees} offices={offices} />
 
-        <div className="text-xs text-muted-foreground">
-          {filteredClients.length} of {clients.length} clients shown
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="text-xs text-muted-foreground">
+            {pageSize === "all" ? (
+              <>{filteredClients.length} of {clients.length} clients shown</>
+            ) : (
+              <>
+                Showing {Math.min((safePage - 1) * pageSize + 1, filteredClients.length)}–{Math.min(safePage * pageSize, filteredClients.length)} of {filteredClients.length} clients
+                {filteredClients.length !== clients.length && <> (filtered from {clients.length})</>}
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Show</span>
+            <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+              <SelectTrigger className="h-8 w-[80px] text-xs" data-testid="select-page-size">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                ))}
+                <SelectItem value="all">All</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-xs text-muted-foreground">per page</span>
+          </div>
         </div>
 
         <div className="border rounded-md overflow-x-auto">
@@ -231,7 +294,7 @@ export default function Dashboard() {
                   <span className="flex items-center">Name<SortIcon col="name" /></span>
                 </TableHead>
                 <TableHead className="whitespace-nowrap hidden md:table-cell">Email</TableHead>
-                <TableHead className="cursor-pointer select-none whitespace-nowrap hidden lg:table-cell" onClick={() => handleSort("office")}>
+                <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("office")}>
                   <span className="flex items-center">Office<SortIcon col="office" /></span>
                 </TableHead>
                 <TableHead className="whitespace-nowrap hidden xl:table-cell">NI Number</TableHead>
@@ -266,7 +329,7 @@ export default function Dashboard() {
                     ))}
                   </TableRow>
                 ))
-              ) : filteredClients.length === 0 ? (
+              ) : paginatedClients.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={15} className="h-32 text-center">
                     <div className="text-muted-foreground space-y-1">
@@ -277,18 +340,32 @@ export default function Dashboard() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredClients.map((client) => {
+                paginatedClients.map((client) => {
                   const days = getDaysRemaining(client.deadline);
                   return (
                     <TableRow key={client.id} data-testid={`row-client-${client.id}`}>
                       <TableCell className="font-mono text-sm whitespace-nowrap">{client.clientCode}</TableCell>
                       <TableCell className="font-medium whitespace-nowrap">{client.name}</TableCell>
                       <TableCell className="text-sm text-muted-foreground hidden md:table-cell">{client.email}</TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        <Badge variant="secondary" className="text-xs">{client.office}</Badge>
+                      <TableCell>
+                        <InlineEditCell
+                          value={client.office}
+                          options={offices}
+                          onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { office: val } })}
+                          placeholder="Set office"
+                          testId={`inline-office-${client.id}`}
+                        />
                       </TableCell>
                       <TableCell className="font-mono text-xs hidden xl:table-cell">{client.niNumber}</TableCell>
-                      <TableCell className="text-sm whitespace-nowrap">{client.assignee || "—"}</TableCell>
+                      <TableCell>
+                        <InlineEditCell
+                          value={client.assignee}
+                          options={assignees}
+                          onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { assignee: val } })}
+                          placeholder="Set assignee"
+                          testId={`inline-assignee-${client.id}`}
+                        />
+                      </TableCell>
                       {checkboxFields.map((f) => (
                         <TableCell key={f.key} className="text-center">
                           <Checkbox
@@ -329,6 +406,36 @@ export default function Dashboard() {
             </TableBody>
           </Table>
         </div>
+
+        {pageSize !== "all" && totalPages > 1 && (
+          <div className="flex items-center justify-between pt-1">
+            <p className="text-xs text-muted-foreground">
+              Page {safePage} of {totalPages}
+            </p>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                data-testid="button-prev-page"
+              >
+                <ChevronLeft className="w-4 h-4 mr-1" />
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                data-testid="button-next-page"
+              >
+                Next
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </div>
+        )}
       </main>
 
       <ClientFormDialog
@@ -336,6 +443,7 @@ export default function Dashboard() {
         onOpenChange={setAddOpen}
         onSubmit={(data) => createMutation.mutate(data)}
         isPending={createMutation.isPending}
+        offices={offices}
       />
 
       <ClientFormDialog
@@ -344,6 +452,7 @@ export default function Dashboard() {
         onSubmit={(data) => { if (editClient) updateMutation.mutate({ id: editClient.id, data }); }}
         client={editClient}
         isPending={updateMutation.isPending}
+        offices={offices}
       />
 
       <DeleteConfirmDialog

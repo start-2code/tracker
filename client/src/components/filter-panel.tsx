@@ -5,8 +5,6 @@ import { Label } from "@/components/ui/label";
 import { Search, X, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 
-const OFFICES = ["London", "Manchester", "Birmingham", "Edinburgh", "Bristol"];
-
 export interface Filters {
   search: string;
   office: string;
@@ -35,9 +33,10 @@ interface FilterPanelProps {
   filters: Filters;
   onFiltersChange: (filters: Filters) => void;
   assignees: string[];
+  offices: string[];
 }
 
-export function FilterPanel({ filters, onFiltersChange, assignees }: FilterPanelProps) {
+export function FilterPanel({ filters, onFiltersChange, assignees, offices }: FilterPanelProps) {
   const [expanded, setExpanded] = useState(false);
 
   const activeFilterCount = Object.entries(filters).filter(([k, v]) => v !== "" && k !== "search").length;
@@ -99,7 +98,7 @@ export function FilterPanel({ filters, onFiltersChange, assignees }: FilterPanel
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All offices</SelectItem>
-                {OFFICES.map((o) => (
+                {offices.map((o) => (
                   <SelectItem key={o} value={o}>{o}</SelectItem>
                 ))}
               </SelectContent>
