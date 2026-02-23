@@ -37,6 +37,14 @@ export type AccessLog = typeof accessLogs.$inferSelect;
 
 export const insertAccessLogSchema = createInsertSchema(accessLogs).omit({ id: true, loggedInAt: true });
 
+export const userPreferences = pgTable("user_preferences", {
+  id: serial("id").primaryKey(),
+  assigneeName: text("assignee_name").notNull().unique(),
+  visibleColumns: text("visible_columns").array().notNull(),
+});
+
+export type UserPreference = typeof userPreferences.$inferSelect;
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),

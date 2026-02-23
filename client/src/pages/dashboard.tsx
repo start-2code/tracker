@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
@@ -73,22 +73,6 @@ const ALL_COLUMNS: ColumnConfig[] = [
 
 const DEFAULT_VISIBLE = new Set(ALL_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key));
 
-function loadVisibleColumns(assignee: string): Set<string> {
-  try {
-    const key = `visibleColumns_${assignee}`;
-    const stored = localStorage.getItem(key);
-    if (stored) {
-      const arr = JSON.parse(stored);
-      if (Array.isArray(arr)) return new Set(arr);
-    }
-  } catch {}
-  return new Set(DEFAULT_VISIBLE);
-}
-
-function saveVisibleColumns(assignee: string, cols: Set<string>) {
-  const key = `visibleColumns_${assignee}`;
-  localStorage.setItem(key, JSON.stringify(Array.from(cols)));
-}
 
 const checkboxFields = [
   { key: "recordsIn", label: "Records In" },
@@ -113,7 +97,30 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => loadVisibleColumns(assignee || ""));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(DEFAULT_VISIBLE));
+  const [columnsLoaded, setColumnsLoaded] = useState(false);
+
+  const { data: savedColumns } = useQuery<{ columns: string[] | null }>({
+    queryKey: ["/api/preferences/columns", assignee],
+    enabled: !!assignee,
+  });
+
+  useEffect(() => {
+    if (savedColumns && !columnsLoaded) {
+      if (savedColumns.columns) {
+        setVisibleColumns(new Set(savedColumns.columns));
+      }
+      setColumnsLoaded(true);
+    }
+  }, [savedColumns, columnsLoaded]);
+
+  const saveColumnsMutation = useMutation({
+    mutationFn: (columns: string[]) =>
+      apiRequest("PUT", `/api/preferences/columns/${encodeURIComponent(assignee || "")}`, { columns }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/preferences/columns", assignee] });
+    },
+  });
 
   const isColVisible = useCallback((key: string) => visibleColumns.has(key), [visibleColumns]);
 
@@ -125,7 +132,7 @@ export default function Dashboard() {
       } else {
         next.add(key);
       }
-      saveVisibleColumns(assignee || "", next);
+      saveColumnsMutation.mutate(Array.from(next));
       return next;
     });
   };

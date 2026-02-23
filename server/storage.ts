@@ -1,4 +1,4 @@
-import { clients, accessLogs, type Client, type InsertClient, type AccessLog } from "@shared/schema";
+import { clients, accessLogs, userPreferences, type Client, type InsertClient, type AccessLog } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "./db";
 
@@ -12,6 +12,8 @@ export interface IStorage {
   createClients(clientsData: InsertClient[]): Promise<number>;
   createAccessLog(assigneeName: string): Promise<AccessLog>;
   getAccessLogs(): Promise<AccessLog[]>;
+  getVisibleColumns(assigneeName: string): Promise<string[] | null>;
+  saveVisibleColumns(assigneeName: string, columns: string[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -58,6 +60,20 @@ export class DatabaseStorage implements IStorage {
 
   async getAccessLogs(): Promise<AccessLog[]> {
     return db.select().from(accessLogs);
+  }
+
+  async getVisibleColumns(assigneeName: string): Promise<string[] | null> {
+    const [pref] = await db.select().from(userPreferences).where(eq(userPreferences.assigneeName, assigneeName));
+    return pref ? pref.visibleColumns : null;
+  }
+
+  async saveVisibleColumns(assigneeName: string, columns: string[]): Promise<void> {
+    const [existing] = await db.select().from(userPreferences).where(eq(userPreferences.assigneeName, assigneeName));
+    if (existing) {
+      await db.update(userPreferences).set({ visibleColumns: columns }).where(eq(userPreferences.assigneeName, assigneeName));
+    } else {
+      await db.insert(userPreferences).values({ assigneeName, visibleColumns: columns });
+    }
   }
 }
 

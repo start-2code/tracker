@@ -225,6 +225,26 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/preferences/columns/:assignee", async (req, res) => {
+    try {
+      const columns = await storage.getVisibleColumns(req.params.assignee);
+      res.json({ columns });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch preferences" });
+    }
+  });
+
+  app.put("/api/preferences/columns/:assignee", async (req, res) => {
+    try {
+      const { columns } = req.body;
+      if (!Array.isArray(columns)) return res.status(400).json({ message: "columns must be an array" });
+      await storage.saveVisibleColumns(req.params.assignee, columns);
+      res.json({ success: true });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to save preferences" });
+    }
+  });
+
   app.get("/api/access-logs", async (_req, res) => {
     try {
       const logs = await storage.getAccessLogs();
