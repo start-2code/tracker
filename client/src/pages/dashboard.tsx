@@ -100,7 +100,7 @@ const checkboxFields = [
 export default function Dashboard() {
   const { assignee, logout } = useAuth();
   const { toast } = useToast();
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<Filters>({ ...EMPTY_FILTERS, assignee: assignee || "" });
   const [addOpen, setAddOpen] = useState(false);
   const [editClient, setEditClient] = useState<Client | null>(null);
   const [deleteClient, setDeleteClient] = useState<Client | null>(null);
