@@ -118,21 +118,31 @@ export async function registerRoutes(
   app.post("/api/clients/import", upload.single("file"), async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No file uploaded" });
-      let content = req.file.buffer.toString("utf-8");
-      if (content.charCodeAt(0) === 0xFEFF) {
-        content = content.slice(1);
+
+      const fileName = req.file.originalname?.toLowerCase() || "";
+      let records: Record<string, string>[];
+
+      if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
+        const wb = XLSX.read(req.file.buffer, { type: "buffer" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        if (!ws) return res.status(400).json({ message: "Excel file has no sheets" });
+        records = XLSX.utils.sheet_to_json<Record<string, string>>(ws, { defval: "" });
+      } else {
+        let content = req.file.buffer.toString("utf-8");
+        if (content.charCodeAt(0) === 0xFEFF) {
+          content = content.slice(1);
+        }
+        records = parse(content, {
+          columns: true,
+          skip_empty_lines: true,
+          trim: true,
+          relax_column_count: true,
+          bom: true,
+        }) as Record<string, string>[];
       }
 
-      const records = parse(content, {
-        columns: true,
-        skip_empty_lines: true,
-        trim: true,
-        relax_column_count: true,
-        bom: true,
-      }) as Record<string, string>[];
-
       if (records.length === 0) {
-        return res.status(400).json({ message: "CSV has no data rows" });
+        return res.status(400).json({ message: "File has no data rows" });
       }
 
       const clientsData = records.map((row) => {
@@ -141,9 +151,14 @@ export async function registerRoutes(
             const found = Object.keys(row).find(
               (rk) => rk.toLowerCase().replace(/[^a-z0-9]/g, "") === k.toLowerCase().replace(/[^a-z0-9]/g, "")
             );
-            if (found && row[found] !== undefined) return row[found].trim();
+            if (found && row[found] !== undefined) return String(row[found]).trim();
           }
           return "";
+        };
+
+        const parseBool = (val: string): boolean => {
+          const v = val.toLowerCase().trim();
+          return v === "yes" || v === "true" || v === "1";
         };
 
         const rawDeadline = normalize(["deadline", "dealine"]);
@@ -157,25 +172,25 @@ export async function registerRoutes(
           niNumber: cleanValue(normalize(["ninumber", "ni number"])),
           assignee: cleanValue(normalize(["assignee"])),
           deadline: convertDate(rawDeadline),
-          recordsIn: false,
-          inProgress: false,
-          readyForReview: false,
-          reviewed: false,
-          signed: false,
-          submitted: false,
+          recordsIn: parseBool(normalize(["recordsin", "records in"])),
+          inProgress: parseBool(normalize(["inprogress", "in progress"])),
+          readyForReview: parseBool(normalize(["readyforreview", "ready for review", "review ready"])),
+          reviewed: parseBool(normalize(["reviewed"])),
+          signed: parseBool(normalize(["signed"])),
+          submitted: parseBool(normalize(["submitted"])),
         };
       });
 
       const validClients = clientsData.filter((c) => c.clientCode && c.name && c.deadline);
 
       if (validClients.length === 0) {
-        return res.status(400).json({ message: "No valid client records found in CSV" });
+        return res.status(400).json({ message: "No valid client records found" });
       }
 
       const count = await storage.createClients(validClients);
       res.json({ count });
     } catch (err) {
-      res.status(500).json({ message: "Failed to import CSV" });
+      res.status(500).json({ message: "Failed to import file" });
     }
   });
 

@@ -18,8 +18,9 @@ export function CsvImportDialog({ open, onOpenChange, onImport, isPending }: Csv
   const { toast } = useToast();
 
   const handleFile = (f: File) => {
-    if (!f.name.endsWith(".csv")) {
-      toast({ title: "Invalid file", description: "Please upload a CSV file.", variant: "destructive" });
+    const name = f.name.toLowerCase();
+    if (!name.endsWith(".csv") && !name.endsWith(".xlsx") && !name.endsWith(".xls")) {
+      toast({ title: "Invalid file", description: "Please upload a CSV or Excel (.xlsx) file.", variant: "destructive" });
       return;
     }
     setFile(f);
@@ -42,9 +43,9 @@ export function CsvImportDialog({ open, onOpenChange, onImport, isPending }: Csv
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setFile(null); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Import Clients from CSV</DialogTitle>
+          <DialogTitle>Import Clients</DialogTitle>
           <DialogDescription>
-            Upload a CSV with headers: Code, Client, Email, Office, NI Number, Assignee, Deadline. Dates can be DD/MM/YYYY or YYYY-MM-DD format.
+            Upload a CSV or Excel file (.xlsx). Accepts the same format as the exported file, or a CSV with headers: Code, Client, Email, Office, NI Number, Assignee, Deadline. Checkbox columns (Records In, In Progress, etc.) with Yes/No values are also supported.
           </DialogDescription>
         </DialogHeader>
 
@@ -61,7 +62,7 @@ export function CsvImportDialog({ open, onOpenChange, onImport, isPending }: Csv
           <input
             ref={inputRef}
             type="file"
-            accept=".csv"
+            accept=".csv,.xlsx,.xls"
             className="hidden"
             onChange={(e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }}
             data-testid="input-csv-file"
@@ -86,7 +87,7 @@ export function CsvImportDialog({ open, onOpenChange, onImport, isPending }: Csv
             <div className="space-y-2">
               <Upload className="w-10 h-10 mx-auto text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                Drag & drop a CSV file here, or click to browse
+                Drag & drop a CSV or Excel file here, or click to browse
               </p>
             </div>
           )}

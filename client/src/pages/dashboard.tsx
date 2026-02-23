@@ -401,7 +401,7 @@ export default function Dashboard() {
             </Button>
             <Button variant="outline" onClick={() => setCsvOpen(true)} data-testid="button-import-csv-open">
               <Upload className="w-4 h-4 mr-2" />
-              Import CSV
+              Import
             </Button>
             <Button onClick={() => setAddOpen(true)} data-testid="button-add-client">
               <Plus className="w-4 h-4 mr-2" />
