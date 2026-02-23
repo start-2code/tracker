@@ -16,7 +16,7 @@ import { CsvImportDialog } from "@/components/csv-import-dialog";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { FilterPanel, type Filters, EMPTY_FILTERS } from "@/components/filter-panel";
 import { InlineEditCell } from "@/components/inline-edit-cell";
-import { Plus, Upload, Pencil, Trash2, LogOut, FileText, ArrowUpDown, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Columns3 } from "lucide-react";
+import { Plus, Upload, Download, Pencil, Trash2, LogOut, FileText, ArrowUpDown, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Columns3 } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -56,10 +56,8 @@ interface ColumnConfig {
 const ALL_COLUMNS: ColumnConfig[] = [
   { key: "clientCode", label: "Code", defaultVisible: true },
   { key: "name", label: "Name", defaultVisible: true },
-  { key: "email", label: "Email", defaultVisible: true },
   { key: "office", label: "Office", defaultVisible: true },
   { key: "niNumber", label: "NI Number", defaultVisible: true },
-  { key: "assignee", label: "Assignee", defaultVisible: true },
   { key: "recordsIn", label: "Records In", defaultVisible: true },
   { key: "inProgress", label: "In Progress", defaultVisible: true },
   { key: "readyForReview", label: "Review Ready", defaultVisible: true },
@@ -68,6 +66,9 @@ const ALL_COLUMNS: ColumnConfig[] = [
   { key: "submitted", label: "Submitted", defaultVisible: true },
   { key: "deadline", label: "Deadline", defaultVisible: true },
   { key: "daysRemaining", label: "Days Left", defaultVisible: true },
+  { key: "firstName", label: "First Name", defaultVisible: false },
+  { key: "email", label: "Email", defaultVisible: true },
+  { key: "assignee", label: "Assignee", defaultVisible: true },
 ];
 
 const DEFAULT_VISIBLE = new Set(ALL_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key));
@@ -388,6 +389,16 @@ export default function Dashboard() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button
+              variant="outline"
+              onClick={() => {
+                window.open("/api/clients/export", "_blank");
+              }}
+              data-testid="button-export-excel"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export Excel
+            </Button>
             <Button variant="outline" onClick={() => setCsvOpen(true)} data-testid="button-import-csv-open">
               <Upload className="w-4 h-4 mr-2" />
               Import CSV
@@ -460,9 +471,6 @@ export default function Dashboard() {
                     <span className="flex items-center">Name<SortIcon col="name" /></span>
                   </TableHead>
                 )}
-                {isColVisible("email") && (
-                  <TableHead className="whitespace-nowrap">Email</TableHead>
-                )}
                 {isColVisible("office") && (
                   <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("office")}>
                     <span className="flex items-center">Office<SortIcon col="office" /></span>
@@ -470,11 +478,6 @@ export default function Dashboard() {
                 )}
                 {isColVisible("niNumber") && (
                   <TableHead className="whitespace-nowrap">NI Number</TableHead>
-                )}
-                {isColVisible("assignee") && (
-                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("assignee")}>
-                    <span className="flex items-center">Assignee<SortIcon col="assignee" /></span>
-                  </TableHead>
                 )}
                 {visibleCheckboxFields.map((f) => (
                   <TableHead key={f.key} className="text-center whitespace-nowrap">
@@ -494,6 +497,17 @@ export default function Dashboard() {
                 {isColVisible("daysRemaining") && (
                   <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("daysRemaining")}>
                     <span className="flex items-center">Days Left<SortIcon col="daysRemaining" /></span>
+                  </TableHead>
+                )}
+                {isColVisible("firstName") && (
+                  <TableHead className="whitespace-nowrap">First Name</TableHead>
+                )}
+                {isColVisible("email") && (
+                  <TableHead className="whitespace-nowrap">Email</TableHead>
+                )}
+                {isColVisible("assignee") && (
+                  <TableHead className="cursor-pointer select-none whitespace-nowrap" onClick={() => handleSort("assignee")}>
+                    <span className="flex items-center">Assignee<SortIcon col="assignee" /></span>
                   </TableHead>
                 )}
                 <TableHead className="text-right">Actions</TableHead>
@@ -538,9 +552,6 @@ export default function Dashboard() {
                       {isColVisible("name") && (
                         <TableCell className="font-medium whitespace-nowrap">{client.name}</TableCell>
                       )}
-                      {isColVisible("email") && (
-                        <TableCell className="text-sm text-muted-foreground">{client.email}</TableCell>
-                      )}
                       {isColVisible("office") && (
                         <TableCell>
                           <InlineEditCell
@@ -554,17 +565,6 @@ export default function Dashboard() {
                       )}
                       {isColVisible("niNumber") && (
                         <TableCell className="font-mono text-xs">{client.niNumber}</TableCell>
-                      )}
-                      {isColVisible("assignee") && (
-                        <TableCell>
-                          <InlineEditCell
-                            value={client.assignee}
-                            options={assignees}
-                            onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { assignee: val } })}
-                            placeholder="Set assignee"
-                            testId={`inline-assignee-${client.id}`}
-                          />
-                        </TableCell>
                       )}
                       {visibleCheckboxFields.map((f) => {
                         const allOthersChecked = f.key === "submitted"
@@ -588,6 +588,23 @@ export default function Dashboard() {
                       )}
                       {isColVisible("daysRemaining") && (
                         <TableCell><DaysRemainingBadge days={days} /></TableCell>
+                      )}
+                      {isColVisible("firstName") && (
+                        <TableCell className="text-sm">{client.firstName}</TableCell>
+                      )}
+                      {isColVisible("email") && (
+                        <TableCell className="text-sm text-muted-foreground">{client.email}</TableCell>
+                      )}
+                      {isColVisible("assignee") && (
+                        <TableCell>
+                          <InlineEditCell
+                            value={client.assignee}
+                            options={assignees}
+                            onSave={(val) => inlineUpdateMutation.mutate({ id: client.id, data: { assignee: val } })}
+                            placeholder="Set assignee"
+                            testId={`inline-assignee-${client.id}`}
+                          />
+                        </TableCell>
                       )}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">

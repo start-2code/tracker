@@ -7,6 +7,7 @@ export const clients = pgTable("clients", {
   id: serial("id").primaryKey(),
   clientCode: text("client_code").notNull(),
   name: text("name").notNull(),
+  firstName: text("first_name").notNull().default(""),
   email: text("email").notNull(),
   office: text("office").notNull(),
   niNumber: text("ni_number").notNull(),

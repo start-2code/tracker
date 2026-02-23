@@ -5,6 +5,7 @@ import { insertClientSchema, updateClientSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
+import * as XLSX from "xlsx";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -150,6 +151,7 @@ export async function registerRoutes(
         return {
           clientCode: cleanValue(normalize(["code", "clientcode", "client code"])),
           name: cleanValue(normalize(["client", "name"])),
+          firstName: cleanValue(normalize(["firstname", "first name"])),
           email: cleanValue(normalize(["email"])),
           office: cleanValue(normalize(["office"])),
           niNumber: cleanValue(normalize(["ninumber", "ni number"])),
@@ -174,6 +176,37 @@ export async function registerRoutes(
       res.json({ count });
     } catch (err) {
       res.status(500).json({ message: "Failed to import CSV" });
+    }
+  });
+
+  app.get("/api/clients/export", async (_req, res) => {
+    try {
+      const allClients = await storage.getClients();
+      const rows = allClients.map((c) => ({
+        "Code": c.clientCode,
+        "Client": c.name,
+        "First Name": c.firstName,
+        "Office": c.office,
+        "NI Number": c.niNumber,
+        "Email": c.email,
+        "Assignee": c.assignee,
+        "Records In": c.recordsIn ? "Yes" : "No",
+        "In Progress": c.inProgress ? "Yes" : "No",
+        "Ready for Review": c.readyForReview ? "Yes" : "No",
+        "Reviewed": c.reviewed ? "Yes" : "No",
+        "Signed": c.signed ? "Yes" : "No",
+        "Submitted": c.submitted ? "Yes" : "No",
+        "Deadline": c.deadline,
+      }));
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, "Clients");
+      const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", "attachment; filename=clients_mail_merge.xlsx");
+      res.send(buf);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to export" });
     }
   });
 

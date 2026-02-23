@@ -12,6 +12,7 @@ import { useEffect } from "react";
 const clientFormSchema = z.object({
   clientCode: z.string().min(1, "Client code is required"),
   name: z.string().min(1, "Name is required"),
+  firstName: z.string().default(""),
   email: z.string().email("Valid email required").or(z.literal("")),
   office: z.string().min(1, "Office is required"),
   niNumber: z.string().default(""),
@@ -36,6 +37,7 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
     defaultValues: {
       clientCode: "",
       name: "",
+      firstName: "",
       email: "",
       office: "",
       niNumber: "",
@@ -49,6 +51,7 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
       form.reset({
         clientCode: client.clientCode,
         name: client.name,
+        firstName: client.firstName,
         email: client.email,
         office: client.office,
         niNumber: client.niNumber,
@@ -59,6 +62,7 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
       form.reset({
         clientCode: "",
         name: "",
+        firstName: "",
         email: "",
         office: "",
         niNumber: "",
@@ -79,7 +83,7 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <FormField
                 control={form.control}
                 name="clientCode"
@@ -101,6 +105,19 @@ export function ClientFormDialog({ open, onOpenChange, onSubmit, client, isPendi
                     <FormLabel>Name</FormLabel>
                     <FormControl>
                       <Input data-testid="input-client-name" placeholder="Full name" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="firstName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>First Name</FormLabel>
+                    <FormControl>
+                      <Input data-testid="input-first-name" placeholder="First name" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
