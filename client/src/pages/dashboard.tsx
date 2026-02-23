@@ -73,9 +73,10 @@ const ALL_COLUMNS: ColumnConfig[] = [
 
 const DEFAULT_VISIBLE = new Set(ALL_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key));
 
-function loadVisibleColumns(): Set<string> {
+function loadVisibleColumns(assignee: string): Set<string> {
   try {
-    const stored = localStorage.getItem("visibleColumns");
+    const key = `visibleColumns_${assignee}`;
+    const stored = localStorage.getItem(key);
     if (stored) {
       const arr = JSON.parse(stored);
       if (Array.isArray(arr)) return new Set(arr);
@@ -84,8 +85,9 @@ function loadVisibleColumns(): Set<string> {
   return new Set(DEFAULT_VISIBLE);
 }
 
-function saveVisibleColumns(cols: Set<string>) {
-  localStorage.setItem("visibleColumns", JSON.stringify(Array.from(cols)));
+function saveVisibleColumns(assignee: string, cols: Set<string>) {
+  const key = `visibleColumns_${assignee}`;
+  localStorage.setItem(key, JSON.stringify(Array.from(cols)));
 }
 
 const checkboxFields = [
@@ -111,7 +113,7 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(loadVisibleColumns);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => loadVisibleColumns(assignee || ""));
 
   const isColVisible = useCallback((key: string) => visibleColumns.has(key), [visibleColumns]);
 
@@ -123,7 +125,7 @@ export default function Dashboard() {
       } else {
         next.add(key);
       }
-      saveVisibleColumns(next);
+      saveVisibleColumns(assignee || "", next);
       return next;
     });
   };
