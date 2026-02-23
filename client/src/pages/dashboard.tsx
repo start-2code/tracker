@@ -199,9 +199,6 @@ export default function Dashboard() {
       }
       toast({ title: "Failed to update", variant: "destructive" });
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
-    },
   });
 
   const inlineUpdateMutation = useMutation({
