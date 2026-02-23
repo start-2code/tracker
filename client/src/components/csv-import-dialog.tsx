@@ -45,7 +45,7 @@ export function CsvImportDialog({ open, onOpenChange, onImport, isPending }: Csv
         <DialogHeader>
           <DialogTitle>Import Clients</DialogTitle>
           <DialogDescription>
-            Upload a CSV or Excel file (.xlsx). Accepts the same format as the exported file, or a CSV with headers: Code, Client, Email, Office, NI Number, Assignee, Deadline. Checkbox columns (Records In, In Progress, etc.) with Yes/No values are also supported.
+            Upload a CSV or Excel file (.xlsx) with headers: Code, Client, First Name, Office, NI Number, Email, Assignee, Records In, In Progress, Ready for Review, Reviewed, Signed, Submitted, Deadline. Checkbox columns accept Yes/No values. Dates can be DD/MM/YYYY or YYYY-MM-DD.
           </DialogDescription>
         </DialogHeader>
 
