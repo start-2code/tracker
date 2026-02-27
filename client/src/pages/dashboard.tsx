@@ -284,7 +284,8 @@ export default function Dashboard() {
         case "deadline": cmp = a.deadline.localeCompare(b.deadline); break;
         case "daysRemaining": cmp = getDaysRemaining(a.deadline) - getDaysRemaining(b.deadline); break;
       }
-      return sortDir === "asc" ? cmp : -cmp;
+      const primary = sortDir === "asc" ? cmp : -cmp;
+      return primary !== 0 ? primary : a.id - b.id;
     });
 
     return result;
