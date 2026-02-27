@@ -204,10 +204,20 @@ export default function Dashboard() {
   const inlineUpdateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Record<string, string> }) =>
       apiRequest("PATCH", `/api/clients/${id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+    onMutate: async ({ id, data }) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/clients"] });
+      const previous = queryClient.getQueryData<Client[]>(["/api/clients"]);
+      queryClient.setQueryData<Client[]>(["/api/clients"], (old) =>
+        old?.map((c) => (c.id === id ? { ...c, ...data } : c))
+      );
+      return { previous };
     },
-    onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["/api/clients"], context.previous);
+      }
+      toast({ title: "Failed to update", variant: "destructive" });
+    },
   });
 
   const csvMutation = useMutation({
